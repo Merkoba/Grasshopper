@@ -876,12 +876,9 @@ App.on_refresh_bookmarks = (message) => {
   }
 
   if (App.active_mode === `bookmarks`) {
-    if (App.bookmarks_folder) {
-      App.open_bookmarks_folder()
-    }
-    else {
-      App.do_show_mode({mode: `bookmarks`, force: true})
-    }
+    // Keep what the user is searching for
+    let filter = App.get_filter(`bookmarks`)
+    App.show_mode({mode: `bookmarks`, force: true, filter})
   }
   else if (message.show_mode) {
     App.do_show_mode({mode: `bookmarks`, force: true})

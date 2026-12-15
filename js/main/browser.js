@@ -28,7 +28,7 @@ App.open_custom_url = (item, num, from = `normal`, mode = `auto`) => {
     return
   }
 
-  let url = urls[num - 1].url
+  let url = urls[num - 1]?.url
 
   if (!url) {
     return
@@ -36,7 +36,11 @@ App.open_custom_url = (item, num, from = `normal`, mode = `auto`) => {
 
   if (mode === `replace`) {
     let item = App.get_selected(`tabs`)
-    App.change_url(item, url)
+
+    if (item) {
+      App.change_url(item, url)
+    }
+
     return
   }
 

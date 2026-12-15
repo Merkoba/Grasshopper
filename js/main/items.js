@@ -309,6 +309,13 @@ App.remove_item = (item) => {
   item.element.remove()
   item.removed = true
   App.filter_item_by_id(mode, item.id)
+
+  // Don't keep pointing to a removed item
+  // This happens when no other item could be selected
+  if (App.get_selected(mode) === item) {
+    App[`last_selected_${mode}`] = undefined
+  }
+
   App.update_footer_count()
   App.check_filter_special(mode)
 

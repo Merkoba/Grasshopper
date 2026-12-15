@@ -3,9 +3,11 @@
 // On refresh the bookmarks are sent to the applications
 // Updates work with a 1 second bouncer to avoid many updates in a short time
 // The applications store this data in their own cache arrays that they get from here
-// This is a persistent background script and should be always accessible
 // The idea of this is to make bookmark retrieval much faster when many bookmarks exist
 // Since the native getTree function is currently slow
+// The background is not persistent, the browser suspends it when idle and the cache is lost
+// So event listeners must be added synchronously at startup, else they can't wake it up
+// And the cache is filled on demand, not on every startup
 
 import {App} from "./utils.js"
 
@@ -13,7 +15,14 @@ let bookmarks_active = false
 let bookmarks_loaded = false
 let bookmark_items = []
 let bookmark_folders = []
-let bookmark_debouncer
+let refresh_promise
+let refresh_pending = false
+let refresh_pending_send = false
+
+let bookmark_debouncer = App.debouncer(() => {
+  // Something changed, so a refresh already in progress is outdated
+  refresh_bookmarks(true, true)
+}, 1000)
 
 App.browser().runtime.onMessage.addListener((request, sender, respond) => {
   if (request.action === `send_bookmarks`) {
@@ -45,15 +54,49 @@ App.browser().permissions.onAdded.addListener(async (obj) => {
   if (obj.permissions && obj.permissions.includes(`bookmarks`)) {
     App.print(`BG: Bookmarks permission granted`)
 
-    if (!bookmarks_active) {
-      await start_bookmarks(false)
-      await refresh_bookmarks(false)
-      send_bookmarks(true)
-    }
+    start_bookmarks()
+    await refresh_bookmarks(false)
+    send_bookmarks(true)
   }
 })
 
-async function refresh_bookmarks(send = true) {
+App.browser().permissions.onRemoved.addListener((obj) => {
+  if (obj.permissions && obj.permissions.includes(`bookmarks`)) {
+    App.print(`BG: Bookmarks permission removed`)
+    bookmarks_active = false
+    bookmarks_loaded = false
+    bookmark_items = []
+    bookmark_folders = []
+  }
+})
+
+// Only one refresh runs at a time
+// With rerun, it runs again when done if one is already in progress
+function refresh_bookmarks(send = true, rerun = false) {
+  if (refresh_promise) {
+    if (rerun) {
+      refresh_pending = true
+      refresh_pending_send = refresh_pending_send || send
+    }
+
+    return refresh_promise
+  }
+
+  refresh_promise = do_refresh_bookmarks(send).finally(() => {
+    refresh_promise = undefined
+
+    if (refresh_pending) {
+      let pending_send = refresh_pending_send
+      refresh_pending = false
+      refresh_pending_send = false
+      return refresh_bookmarks(pending_send, true)
+    }
+  })
+
+  return refresh_promise
+}
+
+async function do_refresh_bookmarks(send = true) {
   let items = []
   let folders = []
 
@@ -66,20 +109,29 @@ async function refresh_bookmarks(send = true) {
   function traverse(bookmarks) {
     for (let bookmark of bookmarks) {
       let title = bookmark.title
+      let children = bookmark.children
+      let node = bookmark
+
+      // Don't send the nested children, it makes the data many times bigger
+      // An empty list is kept since it's used to detect folders
+      if (children) {
+        node = {...bookmark, children: []}
+      }
 
       // In Chrome, root nodes often have empty titles,
       // but we still need to traverse their children.
-      if (title) {
-        items.push(bookmark)
+      // Bookmarks without a title are still valid
+      if (title || (!children && bookmark.url)) {
+        items.push(node)
       }
 
       // Check for children instead of type === `folder`
-      if (bookmark.children) {
+      if (children) {
         if (title) {
-          folders.push(bookmark)
+          folders.push(node)
         }
 
-        traverse(bookmark.children)
+        traverse(children)
       }
     }
   }
@@ -119,37 +171,36 @@ function send_bookmarks(show_mode = false) {
   }
 }
 
-export async function start_bookmarks(refresh = true) {
-  let perm = await App.browser().permissions.contains({permissions: [`bookmarks`]})
+// This must run synchronously at startup
+// Listeners added later are not able to wake up the background
+export function start_bookmarks() {
+  if (bookmarks_active) {
+    return
+  }
 
-  if (!perm) {
+  // The API only exists when the permission is granted
+  let api = App.browser().bookmarks
+
+  if (!api) {
     App.print(`BG: No bookmarks permission`)
     return
   }
 
-  bookmark_debouncer = App.debouncer(() => {
-    refresh_bookmarks()
-  }, 1000)
-
-  App.browser().bookmarks.onCreated.addListener((id, info) => {
+  api.onCreated.addListener((id, info) => {
     bookmark_debouncer.call()
   })
 
-  App.browser().bookmarks.onRemoved.addListener((id, info) => {
+  api.onRemoved.addListener((id, info) => {
     bookmark_debouncer.call()
   })
 
-  App.browser().bookmarks.onChanged.addListener((id, info) => {
+  api.onChanged.addListener((id, info) => {
     bookmark_debouncer.call()
   })
 
-  App.browser().bookmarks.onMoved.addListener((id, info) => {
+  api.onMoved.addListener((id, info) => {
     bookmark_debouncer.call()
   })
-
-  if (refresh) {
-    bookmark_debouncer.call()
-  }
 
   bookmarks_active = true
 }

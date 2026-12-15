@@ -153,6 +153,8 @@ App.show_tab_list = async (args = {}) => {
     title_icon = App.cluster_icon
   }
 
+  // Some lists can be undefined or hold empty entries, like a missing parent
+  tabs = (tabs || []).filter(x => x)
   let items = []
   let playing_icon = App.get_setting(`playing_icon`)
   let muted_icon = App.get_setting(`muted_icon`)

@@ -1,4 +1,9 @@
 App.show_flashlight = () => {
+  // A second overlay would orphan the first one
+  if (App.flashlight_on) {
+    return
+  }
+
   App.flashlight = DOM.create(`div`, ``, `flashlight`)
   document.body.appendChild(App.flashlight)
   App.flashlight_on = true

@@ -514,6 +514,11 @@ App.move_zone_check = (item, first_index, direction) => {
 }
 
 App.move_zone_move = (items, target, direction, mode = `after`) => {
+  // Positions only match the browser's tab order in normal sort
+  if (!App.tabs_normal()) {
+    return
+  }
+
   let els = items.map(x => x.element)
 
   if (mode === `after`) {

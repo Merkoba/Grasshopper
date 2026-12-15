@@ -1241,7 +1241,7 @@ App.setup_commands = () => {
       item: true,
       icon: down_icon,
       action: (args) => {
-        App.move_to_zone_down()
+        App.move_to_zone_down(args.item)
       },
       info: `Move item to the zone below`,
     },

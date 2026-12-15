@@ -6024,7 +6024,7 @@ App.build_settings = () => {
     use_delay: {
       name: `Use Delay`,
       type: `number`,
-      value: 500,
+      value: 2000,
       placeholder: `Number`,
       min: App.number_min,
       max: App.number_max,

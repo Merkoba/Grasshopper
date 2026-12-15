@@ -3,6 +3,10 @@ App.setup_tabs = () => {
   App.debug_tabs = false
   App.tab_refresh_promises = {}
 
+  // Tabs that left this window
+  // Used to avoid re-adding them through late updates
+  App.gone_tab_ids = new Set()
+
   App.handle_new_tab = async (id, window_id, tab_data = null) => {
     if (App.tabs_locked) {
       return
@@ -22,10 +26,15 @@ App.setup_tabs = () => {
   }
 
   App.browser().tabs.onCreated.addListener((tab) => {
+    App.gone_tab_ids.delete(tab.id)
     App.handle_new_tab(tab.id, tab.windowId, tab).catch(App.error)
   })
 
   App.browser().tabs.onAttached.addListener((tab_id, attach_info) => {
+    if (attach_info.newWindowId === App.window_id) {
+      App.gone_tab_ids.delete(tab_id)
+    }
+
     App.handle_new_tab(tab_id, attach_info.newWindowId).catch(App.error)
   })
 
@@ -65,6 +74,8 @@ App.setup_tabs = () => {
   })
 
   App.browser().tabs.onRemoved.addListener((id, info) => {
+    App.gone_tab_ids.add(id)
+
     if (App.tabs_locked) {
       return
     }
@@ -94,6 +105,10 @@ App.setup_tabs = () => {
   })
 
   App.browser().tabs.onDetached.addListener((id, info) => {
+    if (info.oldWindowId === App.window_id) {
+      App.gone_tab_ids.add(id)
+    }
+
     if (App.tabs_locked) {
       return
     }
@@ -116,6 +131,11 @@ App.get_tabs = async (all = false) => {
   App.tabs_to_first = []
   let tabs
 
+  // Get the containers before the tabs
+  // Nothing async must happen between the tab query and the item build
+  // Else tab events that fire in between are overwritten by the old snapshot
+  let idents = await App.get_contextual_identities()
+
   try {
     if (all) {
       tabs = await App.browser().tabs.query({})
@@ -126,7 +146,7 @@ App.get_tabs = async (all = false) => {
   }
   catch (err) {
     App.error(err)
-    return
+    return []
   }
 
   if (App.tabs_normal()) {
@@ -145,7 +165,7 @@ App.get_tabs = async (all = false) => {
   }
 
   for (let tab of tabs) {
-    await App.check_tab_container(tab)
+    App.set_tab_container(tab, idents[tab.cookieStoreId])
   }
 
   return tabs
@@ -276,6 +296,11 @@ App.refresh_tab = async (args = {}) => {
       App.update_item({mode: `tabs`, id: item.id, info: args.info, url: args.url})
     }
     else {
+      // The tab was closed or detached while waiting above
+      if (App.gone_tab_ids.has(args.id)) {
+        return
+      }
+
       item = App.insert_item(`tabs`, args.info)
 
       if (!item) {
@@ -665,6 +690,11 @@ App.change_url = async (item, url) => {
 }
 
 App.update_tabs_index = async (items, direction) => {
+  // Positions only match the browser's tab order in normal sort
+  if (!App.tabs_normal()) {
+    return
+  }
+
   if (direction === `down`) {
     items = items.slice(0).reverse()
   }
@@ -1283,6 +1313,11 @@ App.copy_tabs = (item) => {
 }
 
 App.paste_tabs = async (item) => {
+  // Positions only match the browser's tab order in normal sort
+  if (!App.tabs_normal()) {
+    return
+  }
+
   App.copied_tabs = App.copied_tabs.filter(x => !x.removed)
 
   if (!App.copied_tabs.length) {
@@ -1456,7 +1491,8 @@ App.get_new_tab_args = (item, from, args) => {
       pinned = false
     }
   }
-  else if (item && [`above`, `below`].includes(new_mode)) {
+  // Item positions only match the browser's tab order in normal sort
+  else if (item && [`above`, `below`].includes(new_mode) && App.tabs_normal()) {
     let indx = items.indexOf(item)
 
     if (indx !== -1) {

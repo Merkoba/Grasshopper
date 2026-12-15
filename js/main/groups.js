@@ -45,6 +45,12 @@ App.change_group_action = async () => {
 }
 
 App.change_group_item = async (args = {}) => {
+  // Without an id or a name there is no group to move to
+  // Continuing would match an unnamed group or leave the item with an undefined group
+  if (!args.id && !args.name) {
+    return
+  }
+
   let new_group
 
   if (args.id) {
@@ -76,8 +82,8 @@ App.change_group_item = async (args = {}) => {
   App.push_to_group_history([args.name])
 }
 
-App.ungroup_tabs = (item, edit = true, force = false) => {
-  let items = App.get_active_items({mode: item.mode, item})
+App.ungroup_tabs = (item, edit = true, force = false, multiple = true) => {
+  let items = App.get_active_items({mode: item.mode, item, multiple})
   force = force || App.check_warn(`warn_on_ungroup_tabs`, items)
   let ids = items.map(x => x.id)
 
@@ -147,7 +153,7 @@ App.get_group_by_name = async (name) => {
 }
 
 App.is_grouped = (item) => {
-  return item.group !== -1
+  return (item.group !== undefined) && (item.group !== null) && (item.group !== -1)
 }
 
 App.get_group_name = async (item) => {

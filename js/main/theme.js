@@ -315,7 +315,14 @@ App.set_background = async (url) => {
     return
   }
 
-  App.set_css_var(`background_image`, `url(${url})`)
+  if (!url) {
+    unset()
+    return
+  }
+
+  // Quote the URL, else one with parentheses or spaces is invalid CSS
+  let safe = url.replace(/\\/g, `%5C`).replace(/"/g, `%22`).replace(/\n/g, ``)
+  App.set_css_var(`background_image`, `url("${safe}")`)
 }
 
 App.apply_background_effects = (effect, tiles, zoom) => {

@@ -74,7 +74,7 @@ App.check_items_keyboard = (e) => {
   }
 
   if (e.ctrlKey && !e.shiftKey) {
-    if (!isNaN(e.key)) {
+    if (/^[0-9]$/.test(e.key)) {
       App.on_number_key(e.key)
       e.preventDefault()
       return
@@ -302,6 +302,13 @@ App.setup_keyboard = () => {
       if (pmode === `dialog`) {
         if (e.key === `Escape`) {
           App.dismiss_popup(`dialog`)
+          e.preventDefault()
+          return
+        }
+        else if (e.key === `Enter`) {
+          // Enter must be pressed while the dialog is open
+          // Else the key that opened the dialog confirms it on release
+          App.dialog_enter_armed = true
           e.preventDefault()
           return
         }
@@ -615,7 +622,10 @@ App.setup_keyboard = () => {
 
       if (pmode === `dialog`) {
         if (e.key === `Enter`) {
-          App.dialog_enter()
+          if (App.dialog_enter_armed) {
+            App.dialog_enter()
+          }
+
           e.preventDefault()
           return
         }

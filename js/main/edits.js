@@ -440,16 +440,19 @@ App.apply_edit = (args = {}) => {
     }
   }
 
-  if (ungroup) {
-    args.item.ungrouping = true
-  }
-
   if (!App.same_edit(args.what, args.item, new_value, `custom`)) {
+    // Only flag when an ungroup is going to happen
+    // Else the flag is never cleared and group checks stop for this item
+    if (ungroup) {
+      args.item.ungrouping = true
+    }
+
     args.item[`custom_${args.what}`] = new_value
     App.update_item({mode: args.item.mode, id: args.item.id, info: args.item})
 
     if (ungroup) {
-      App.ungroup_tabs(args.item, false, true)
+      // Only this item, not the whole selection
+      App.ungroup_tabs(args.item, false, true, false)
     }
 
     if (args.on_change) {

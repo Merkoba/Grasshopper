@@ -112,7 +112,7 @@ App.settings_setup_texts = (category) => {
       }
 
       if (props.character) {
-        value = Array.from(value)[0]
+        value = Array.from(value)[0] || ``
       }
 
       el.value = value
@@ -959,6 +959,14 @@ App.check_settings = () => {
     // Check new version
     else if (App.settings[key].version !== App.setting_props[key].version) {
       App.debug(`Stor: Upgrading setting: ${key}`)
+      App.def_setting(key)
+      changed = true
+    }
+    // A list setting that is not a list breaks everything that reads it
+    else if ((App.setting_props[key].type === `list`) &&
+      (App.settings[key].value !== App.default_setting_string) &&
+      !Array.isArray(App.settings[key].value)) {
+      App.debug(`Stor: Resetting invalid list setting: ${key}`)
       App.def_setting(key)
       changed = true
     }

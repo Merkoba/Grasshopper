@@ -1928,7 +1928,8 @@ App.show_filter_menu = (mode) => {
           icon: filter_mode.icon,
           text: filter_mode.text,
           action: () => {
-            if (App.get_setting(`clear_on_all`) || (f_mode === `all`)) {
+            // The menu is cached, so read the current mode here
+            if (App.get_setting(`clear_on_all`) || (App.filter_mode(mode) === `all`)) {
               App.filter_all(mode)
             }
             else {

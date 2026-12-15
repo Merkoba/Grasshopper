@@ -88,10 +88,9 @@ App.do_sort_tabs = () => {
 
       App.hide_all_popups()
 
-      if (App.tabs_normal()) {
-        App.clear_all_items()
-        await App.do_show_mode({mode: `tabs`})
-      }
+      // Always rebuild, since tab events are ignored while locked
+      App.clear_all_items()
+      await App.do_show_mode({mode: `tabs`})
     },
   })
 }

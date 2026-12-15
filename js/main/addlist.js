@@ -995,7 +995,15 @@ Addlist.edit_all = (id) => {
     button: `Save`,
     action: (text) => {
       try {
-        Addlist.after(id, App.obj(text))
+        let lines = App.obj(text)
+
+        // A non-list value would break everything that reads this setting
+        if (!Array.isArray(lines) || !lines.every(x => App.is_object(x))) {
+          App.alert(`The data must be a list of objects`)
+          return false
+        }
+
+        Addlist.after(id, lines)
         return true
       }
       catch (err) {
@@ -1028,6 +1036,11 @@ Addlist.sort = (id, force = false) => {
         let t2 = b.sort_text
         return t1.localeCompare(t2)
       })
+
+      // Don't save the temporary sort key
+      for (let line of data) {
+        delete line.sort_text
+      }
 
       Addlist.after(id, data)
     },

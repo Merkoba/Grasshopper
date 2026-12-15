@@ -20,3 +20,4 @@ In December 2026 a general audit and automatic fixes were made using Gemini Neon
 Also this month Claude did some checks and fixes.
 
 I probably will start using Claude more to further perfect the codebase.
+More checks done with Fable.

@@ -62,9 +62,35 @@ App.tab_container_menu_items = (item, e) => {
   return items
 }
 
+// Gets all the containers at once, as a map keyed by cookieStoreId
+App.get_contextual_identities = async () => {
+  let map = {}
+
+  try {
+    let api = App.browser().contextualIdentities
+
+    if (api) {
+      let idents = await api.query({})
+
+      for (let ident of idents || []) {
+        map[ident.cookieStoreId] = ident
+      }
+    }
+  }
+  catch (err) {
+    // Containers might be disabled
+    App.debug(err)
+  }
+
+  return map
+}
+
 App.check_tab_container = async (tab) => {
   let ident = await App.get_contextual_identity(tab)
+  App.set_tab_container(tab, ident)
+}
 
+App.set_tab_container = (tab, ident) => {
   if (ident) {
     tab.container_name = ident.name
     tab.container_color = ident.colorCode

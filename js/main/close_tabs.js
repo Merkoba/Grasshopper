@@ -416,7 +416,8 @@ App.close_unloaded_tabs = (pins, normal, unloaded) => {
 }
 
 App.get_duplicate_tabs_items = (pins, normal, unloaded) => {
-  let tabs = App.get_items(`tabs`)
+  // Headers all share the same URL but are not duplicates
+  let tabs = App.get_items(`tabs`).filter(x => !x.header)
   let duplicates = App.find_duplicates(tabs, `url`)
   let items = App.get_excess(duplicates, `url`)
   items = items.filter(x => !x.playing)

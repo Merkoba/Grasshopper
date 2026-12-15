@@ -45,6 +45,7 @@ App.show_dialog = (args = {}) => {
   }
 
   App.dialog_buttons = args.buttons
+  App.dialog_enter_armed = false
 
   App.dialog_on_dismiss = () => {
     if (args.on_dismiss) {
